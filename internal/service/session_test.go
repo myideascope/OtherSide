@@ -1,9 +1,7 @@
 package service
 
 import (
-	"context"
 	"testing"
-	"time"
 
 	"github.com/myideascope/otherside/internal/domain"
 	"github.com/myideascope/otherside/pkg/audio"

@@ -7,7 +7,7 @@ import (
 	"log"
 	"time"
 
-	_ "github.com/mattn/go-sqlite3"
+	_ "modernc.org/sqlite"
 )
 
 // CleanupManager manages cleanup operations for the database and file system

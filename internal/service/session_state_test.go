@@ -3,35 +3,52 @@ package service
 import (
 	"context"
 	"database/sql"
+	"path/filepath"
 	"testing"
 	"time"
 
-	_ "github.com/mattn/go-sqlite3" // SQLite driver
+	_ "modernc.org/sqlite" // SQLite driver
 	"github.com/myideascope/otherside/internal/domain"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
 
+
+func openSessionStateTestDB(t *testing.T) *sql.DB {
+	dbPath := filepath.Join(t.TempDir(), "test.db")
+	db, err := sql.Open("sqlite", dbPath)
+	require.NoError(t, err)
+	db.SetMaxOpenConns(1)
+	db.SetMaxIdleConns(1)
+	return db
+}
 func TestSessionStateManager_Initialize_LoadsActiveAndPausedSessions_Success(t *testing.T) {
 	// Arrange
-	db, err := sql.Open("sqlite3", ":memory:")
-	require.NoError(t, err)
+	db := openSessionStateTestDB(t)
 	defer db.Close()
 
 	// Create test tables
 	_, err = db.Exec(`
 		CREATE TABLE sessions (
 			id TEXT PRIMARY KEY,
-			title TEXT,
-			location TEXT,
-			start_time TEXT,
-			end_time TEXT,
+			title TEXT NOT NULL,
+			location_latitude REAL,
+			location_longitude REAL,
+			location_address TEXT,
+			location_description TEXT,
+			location_venue TEXT,
+			start_time DATETIME NOT NULL,
+			end_time DATETIME,
 			notes TEXT,
-			environmental TEXT,
-			status TEXT,
-			created_at TEXT,
-			updated_at TEXT
+			env_temperature REAL,
+			env_humidity REAL,
+			env_pressure REAL,
+			env_emf_level REAL,
+			env_light_level REAL,
+			env_noise_level REAL,
+			status TEXT NOT NULL,
+			created_at DATETIME NOT NULL,
+			updated_at DATETIME NOT NULL
 		)
 	`)
 	require.NoError(t, err)
@@ -60,23 +77,31 @@ func TestSessionStateManager_Initialize_LoadsActiveAndPausedSessions_Success(t *
 
 func TestSessionStateManager_CreateSession_ValidSession_Success(t *testing.T) {
 	// Arrange
-	db, err := sql.Open("sqlite3", ":memory:")
-	require.NoError(t, err)
+	db := openSessionStateTestDB(t)
 	defer db.Close()
 
 	// Create test tables
 	_, err = db.Exec(`
 		CREATE TABLE sessions (
 			id TEXT PRIMARY KEY,
-			title TEXT,
-			location TEXT,
-			start_time TEXT,
-			end_time TEXT,
+			title TEXT NOT NULL,
+			location_latitude REAL,
+			location_longitude REAL,
+			location_address TEXT,
+			location_description TEXT,
+			location_venue TEXT,
+			start_time DATETIME NOT NULL,
+			end_time DATETIME,
 			notes TEXT,
-			environmental TEXT,
-			status TEXT,
-			created_at TEXT,
-			updated_at TEXT
+			env_temperature REAL,
+			env_humidity REAL,
+			env_pressure REAL,
+			env_emf_level REAL,
+			env_light_level REAL,
+			env_noise_level REAL,
+			status TEXT NOT NULL,
+			created_at DATETIME NOT NULL,
+			updated_at DATETIME NOT NULL
 		)
 	`)
 	require.NoError(t, err)
@@ -104,23 +129,31 @@ func TestSessionStateManager_CreateSession_ValidSession_Success(t *testing.T) {
 
 func TestSessionStateManager_GetSession_InMemory_Success(t *testing.T) {
 	// Arrange
-	db, err := sql.Open("sqlite3", ":memory:")
-	require.NoError(t, err)
+	db := openSessionStateTestDB(t)
 	defer db.Close()
 
 	// Create test tables
 	_, err = db.Exec(`
 		CREATE TABLE sessions (
 			id TEXT PRIMARY KEY,
-			title TEXT,
-			location TEXT,
-			start_time TEXT,
-			end_time TEXT,
+			title TEXT NOT NULL,
+			location_latitude REAL,
+			location_longitude REAL,
+			location_address TEXT,
+			location_description TEXT,
+			location_venue TEXT,
+			start_time DATETIME NOT NULL,
+			end_time DATETIME,
 			notes TEXT,
-			environmental TEXT,
-			status TEXT,
-			created_at TEXT,
-			updated_at TEXT
+			env_temperature REAL,
+			env_humidity REAL,
+			env_pressure REAL,
+			env_emf_level REAL,
+			env_light_level REAL,
+			env_noise_level REAL,
+			status TEXT NOT NULL,
+			created_at DATETIME NOT NULL,
+			updated_at DATETIME NOT NULL
 		)
 	`)
 	require.NoError(t, err)
@@ -145,23 +178,31 @@ func TestSessionStateManager_GetSession_InMemory_Success(t *testing.T) {
 
 func TestSessionStateManager_GetSession_FromDatabase_Success(t *testing.T) {
 	// Arrange
-	db, err := sql.Open("sqlite3", ":memory:")
-	require.NoError(t, err)
+	db := openSessionStateTestDB(t)
 	defer db.Close()
 
 	// Create test tables
 	_, err = db.Exec(`
 		CREATE TABLE sessions (
 			id TEXT PRIMARY KEY,
-			title TEXT,
-			location TEXT,
-			start_time TEXT,
-			end_time TEXT,
+			title TEXT NOT NULL,
+			location_latitude REAL,
+			location_longitude REAL,
+			location_address TEXT,
+			location_description TEXT,
+			location_venue TEXT,
+			start_time DATETIME NOT NULL,
+			end_time DATETIME,
 			notes TEXT,
-			environmental TEXT,
-			status TEXT,
-			created_at TEXT,
-			updated_at TEXT
+			env_temperature REAL,
+			env_humidity REAL,
+			env_pressure REAL,
+			env_emf_level REAL,
+			env_light_level REAL,
+			env_noise_level REAL,
+			status TEXT NOT NULL,
+			created_at DATETIME NOT NULL,
+			updated_at DATETIME NOT NULL
 		)
 	`)
 	require.NoError(t, err)
@@ -194,23 +235,31 @@ func TestSessionStateManager_GetSession_FromDatabase_Success(t *testing.T) {
 
 func TestSessionStateManager_UpdateSession_ValidSession_Success(t *testing.T) {
 	// Arrange
-	db, err := sql.Open("sqlite3", ":memory:")
-	require.NoError(t, err)
+	db := openSessionStateTestDB(t)
 	defer db.Close()
 
 	// Create test tables
 	_, err = db.Exec(`
 		CREATE TABLE sessions (
 			id TEXT PRIMARY KEY,
-			title TEXT,
-			location TEXT,
-			start_time TEXT,
-			end_time TEXT,
+			title TEXT NOT NULL,
+			location_latitude REAL,
+			location_longitude REAL,
+			location_address TEXT,
+			location_description TEXT,
+			location_venue TEXT,
+			start_time DATETIME NOT NULL,
+			end_time DATETIME,
 			notes TEXT,
-			environmental TEXT,
-			status TEXT,
-			created_at TEXT,
-			updated_at TEXT
+			env_temperature REAL,
+			env_humidity REAL,
+			env_pressure REAL,
+			env_emf_level REAL,
+			env_light_level REAL,
+			env_noise_level REAL,
+			status TEXT NOT NULL,
+			created_at DATETIME NOT NULL,
+			updated_at DATETIME NOT NULL
 		)
 	`)
 	require.NoError(t, err)
@@ -248,23 +297,31 @@ func TestSessionStateManager_UpdateSession_ValidSession_Success(t *testing.T) {
 
 func TestSessionStateManager_PauseSession_ActiveSession_Success(t *testing.T) {
 	// Arrange
-	db, err := sql.Open("sqlite3", ":memory:")
-	require.NoError(t, err)
+	db := openSessionStateTestDB(t)
 	defer db.Close()
 
 	// Create test tables
 	_, err = db.Exec(`
 		CREATE TABLE sessions (
 			id TEXT PRIMARY KEY,
-			title TEXT,
-			location TEXT,
-			start_time TEXT,
-			end_time TEXT,
+			title TEXT NOT NULL,
+			location_latitude REAL,
+			location_longitude REAL,
+			location_address TEXT,
+			location_description TEXT,
+			location_venue TEXT,
+			start_time DATETIME NOT NULL,
+			end_time DATETIME,
 			notes TEXT,
-			environmental TEXT,
-			status TEXT,
-			created_at TEXT,
-			updated_at TEXT
+			env_temperature REAL,
+			env_humidity REAL,
+			env_pressure REAL,
+			env_emf_level REAL,
+			env_light_level REAL,
+			env_noise_level REAL,
+			status TEXT NOT NULL,
+			created_at DATETIME NOT NULL,
+			updated_at DATETIME NOT NULL
 		)
 	`)
 	require.NoError(t, err)
@@ -291,23 +348,31 @@ func TestSessionStateManager_PauseSession_ActiveSession_Success(t *testing.T) {
 
 func TestSessionStateManager_ResumeSession_PausedSession_Success(t *testing.T) {
 	// Arrange
-	db, err := sql.Open("sqlite3", ":memory:")
-	require.NoError(t, err)
+	db := openSessionStateTestDB(t)
 	defer db.Close()
 
 	// Create test tables
 	_, err = db.Exec(`
 		CREATE TABLE sessions (
 			id TEXT PRIMARY KEY,
-			title TEXT,
-			location TEXT,
-			start_time TEXT,
-			end_time TEXT,
+			title TEXT NOT NULL,
+			location_latitude REAL,
+			location_longitude REAL,
+			location_address TEXT,
+			location_description TEXT,
+			location_venue TEXT,
+			start_time DATETIME NOT NULL,
+			end_time DATETIME,
 			notes TEXT,
-			environmental TEXT,
-			status TEXT,
-			created_at TEXT,
-			updated_at TEXT
+			env_temperature REAL,
+			env_humidity REAL,
+			env_pressure REAL,
+			env_emf_level REAL,
+			env_light_level REAL,
+			env_noise_level REAL,
+			status TEXT NOT NULL,
+			created_at DATETIME NOT NULL,
+			updated_at DATETIME NOT NULL
 		)
 	`)
 	require.NoError(t, err)
@@ -338,23 +403,31 @@ func TestSessionStateManager_ResumeSession_PausedSession_Success(t *testing.T) {
 
 func TestSessionStateManager_CompleteSession_ActiveSession_Success(t *testing.T) {
 	// Arrange
-	db, err := sql.Open("sqlite3", ":memory:")
-	require.NoError(t, err)
+	db := openSessionStateTestDB(t)
 	defer db.Close()
 
 	// Create test tables
 	_, err = db.Exec(`
 		CREATE TABLE sessions (
 			id TEXT PRIMARY KEY,
-			title TEXT,
-			location TEXT,
-			start_time TEXT,
-			end_time TEXT,
+			title TEXT NOT NULL,
+			location_latitude REAL,
+			location_longitude REAL,
+			location_address TEXT,
+			location_description TEXT,
+			location_venue TEXT,
+			start_time DATETIME NOT NULL,
+			end_time DATETIME,
 			notes TEXT,
-			environmental TEXT,
-			status TEXT,
-			created_at TEXT,
-			updated_at TEXT
+			env_temperature REAL,
+			env_humidity REAL,
+			env_pressure REAL,
+			env_emf_level REAL,
+			env_light_level REAL,
+			env_noise_level REAL,
+			status TEXT NOT NULL,
+			created_at DATETIME NOT NULL,
+			updated_at DATETIME NOT NULL
 		)
 	`)
 	require.NoError(t, err)
@@ -382,23 +455,31 @@ func TestSessionStateManager_CompleteSession_ActiveSession_Success(t *testing.T)
 
 func TestSessionStateManager_ArchiveSession_ActiveSession_Success(t *testing.T) {
 	// Arrange
-	db, err := sql.Open("sqlite3", ":memory:")
-	require.NoError(t, err)
+	db := openSessionStateTestDB(t)
 	defer db.Close()
 
 	// Create test tables
 	_, err = db.Exec(`
 		CREATE TABLE sessions (
 			id TEXT PRIMARY KEY,
-			title TEXT,
-			location TEXT,
-			start_time TEXT,
-			end_time TEXT,
+			title TEXT NOT NULL,
+			location_latitude REAL,
+			location_longitude REAL,
+			location_address TEXT,
+			location_description TEXT,
+			location_venue TEXT,
+			start_time DATETIME NOT NULL,
+			end_time DATETIME,
 			notes TEXT,
-			environmental TEXT,
-			status TEXT,
-			created_at TEXT,
-			updated_at TEXT
+			env_temperature REAL,
+			env_humidity REAL,
+			env_pressure REAL,
+			env_emf_level REAL,
+			env_light_level REAL,
+			env_noise_level REAL,
+			status TEXT NOT NULL,
+			created_at DATETIME NOT NULL,
+			updated_at DATETIME NOT NULL
 		)
 	`)
 	require.NoError(t, err)
@@ -425,23 +506,31 @@ func TestSessionStateManager_ArchiveSession_ActiveSession_Success(t *testing.T) 
 
 func TestSessionStateManager_DeleteSession_ActiveSession_Success(t *testing.T) {
 	// Arrange
-	db, err := sql.Open("sqlite3", ":memory:")
-	require.NoError(t, err)
+	db := openSessionStateTestDB(t)
 	defer db.Close()
 
 	// Create test tables
 	_, err = db.Exec(`
 		CREATE TABLE sessions (
 			id TEXT PRIMARY KEY,
-			title TEXT,
-			location TEXT,
-			start_time TEXT,
-			end_time TEXT,
+			title TEXT NOT NULL,
+			location_latitude REAL,
+			location_longitude REAL,
+			location_address TEXT,
+			location_description TEXT,
+			location_venue TEXT,
+			start_time DATETIME NOT NULL,
+			end_time DATETIME,
 			notes TEXT,
-			environmental TEXT,
-			status TEXT,
-			created_at TEXT,
-			updated_at TEXT
+			env_temperature REAL,
+			env_humidity REAL,
+			env_pressure REAL,
+			env_emf_level REAL,
+			env_light_level REAL,
+			env_noise_level REAL,
+			status TEXT NOT NULL,
+			created_at DATETIME NOT NULL,
+			updated_at DATETIME NOT NULL
 		)
 	`)
 	require.NoError(t, err)
@@ -467,23 +556,31 @@ func TestSessionStateManager_DeleteSession_ActiveSession_Success(t *testing.T) {
 
 func TestSessionStateManager_GetActiveSessionsByStatus_MixedStatuses_ReturnsFiltered(t *testing.T) {
 	// Arrange
-	db, err := sql.Open("sqlite3", ":memory:")
-	require.NoError(t, err)
+	db := openSessionStateTestDB(t)
 	defer db.Close()
 
 	// Create test tables
 	_, err = db.Exec(`
 		CREATE TABLE sessions (
 			id TEXT PRIMARY KEY,
-			title TEXT,
-			location TEXT,
-			start_time TEXT,
-			end_time TEXT,
+			title TEXT NOT NULL,
+			location_latitude REAL,
+			location_longitude REAL,
+			location_address TEXT,
+			location_description TEXT,
+			location_venue TEXT,
+			start_time DATETIME NOT NULL,
+			end_time DATETIME,
 			notes TEXT,
-			environmental TEXT,
-			status TEXT,
-			created_at TEXT,
-			updated_at TEXT
+			env_temperature REAL,
+			env_humidity REAL,
+			env_pressure REAL,
+			env_emf_level REAL,
+			env_light_level REAL,
+			env_noise_level REAL,
+			status TEXT NOT NULL,
+			created_at DATETIME NOT NULL,
+			updated_at DATETIME NOT NULL
 		)
 	`)
 	require.NoError(t, err)
@@ -521,23 +618,31 @@ func TestSessionStateManager_GetActiveSessionsByStatus_MixedStatuses_ReturnsFilt
 
 func TestSessionStateManager_SaveSessionState_ActiveSessions_Success(t *testing.T) {
 	// Arrange
-	db, err := sql.Open("sqlite3", ":memory:")
-	require.NoError(t, err)
+	db := openSessionStateTestDB(t)
 	defer db.Close()
 
 	// Create test tables
 	_, err = db.Exec(`
 		CREATE TABLE sessions (
 			id TEXT PRIMARY KEY,
-			title TEXT,
-			location TEXT,
-			start_time TEXT,
-			end_time TEXT,
+			title TEXT NOT NULL,
+			location_latitude REAL,
+			location_longitude REAL,
+			location_address TEXT,
+			location_description TEXT,
+			location_venue TEXT,
+			start_time DATETIME NOT NULL,
+			end_time DATETIME,
 			notes TEXT,
-			environmental TEXT,
-			status TEXT,
-			created_at TEXT,
-			updated_at TEXT
+			env_temperature REAL,
+			env_humidity REAL,
+			env_pressure REAL,
+			env_emf_level REAL,
+			env_light_level REAL,
+			env_noise_level REAL,
+			status TEXT NOT NULL,
+			created_at DATETIME NOT NULL,
+			updated_at DATETIME NOT NULL
 		)
 	`)
 	require.NoError(t, err)
@@ -567,23 +672,31 @@ func TestSessionStateManager_SaveSessionState_ActiveSessions_Success(t *testing.
 
 func TestSessionStateManager_CleanupExpiredSessions_ExpiredSessions_Archived(t *testing.T) {
 	// Arrange
-	db, err := sql.Open("sqlite3", ":memory:")
-	require.NoError(t, err)
+	db := openSessionStateTestDB(t)
 	defer db.Close()
 
 	// Create test tables
 	_, err = db.Exec(`
 		CREATE TABLE sessions (
 			id TEXT PRIMARY KEY,
-			title TEXT,
-			location TEXT,
-			start_time TEXT,
-			end_time TEXT,
+			title TEXT NOT NULL,
+			location_latitude REAL,
+			location_longitude REAL,
+			location_address TEXT,
+			location_description TEXT,
+			location_venue TEXT,
+			start_time DATETIME NOT NULL,
+			end_time DATETIME,
 			notes TEXT,
-			environmental TEXT,
-			status TEXT,
-			created_at TEXT,
-			updated_at TEXT
+			env_temperature REAL,
+			env_humidity REAL,
+			env_pressure REAL,
+			env_emf_level REAL,
+			env_light_level REAL,
+			env_noise_level REAL,
+			status TEXT NOT NULL,
+			created_at DATETIME NOT NULL,
+			updated_at DATETIME NOT NULL
 		)
 	`)
 	require.NoError(t, err)
@@ -629,23 +742,31 @@ func TestSessionStateManager_CleanupExpiredSessions_ExpiredSessions_Archived(t *
 
 func TestSessionStateManager_Shutdown_SaveState_Success(t *testing.T) {
 	// Arrange
-	db, err := sql.Open("sqlite3", ":memory:")
-	require.NoError(t, err)
+	db := openSessionStateTestDB(t)
 	defer db.Close()
 
 	// Create test tables
 	_, err = db.Exec(`
 		CREATE TABLE sessions (
 			id TEXT PRIMARY KEY,
-			title TEXT,
-			location TEXT,
-			start_time TEXT,
-			end_time TEXT,
+			title TEXT NOT NULL,
+			location_latitude REAL,
+			location_longitude REAL,
+			location_address TEXT,
+			location_description TEXT,
+			location_venue TEXT,
+			start_time DATETIME NOT NULL,
+			end_time DATETIME,
 			notes TEXT,
-			environmental TEXT,
-			status TEXT,
-			created_at TEXT,
-			updated_at TEXT
+			env_temperature REAL,
+			env_humidity REAL,
+			env_pressure REAL,
+			env_emf_level REAL,
+			env_light_level REAL,
+			env_noise_level REAL,
+			status TEXT NOT NULL,
+			created_at DATETIME NOT NULL,
+			updated_at DATETIME NOT NULL
 		)
 	`)
 	require.NoError(t, err)
@@ -669,3 +790,7 @@ func TestSessionStateManager_Shutdown_SaveState_Success(t *testing.T) {
 	assert.Len(t, activeSessions, 1)
 	assert.Equal(t, session.ID, activeSessions[0].ID)
 }
+
+
+
+

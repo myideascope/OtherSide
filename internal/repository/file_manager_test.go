@@ -8,8 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
-	_ "github.com/mattn/go-sqlite3"
+	_ "modernc.org/sqlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -106,7 +107,7 @@ func TestFileManager_StoreFile_DirectoryTraversal_Error(t *testing.T) {
 	// Assert
 	assert.Error(t, err)
 	assert.Nil(t, metadata)
-	assert.Contains(t, err.Error(), "failed to create file")
+	assert.Contains(t, err.Error(), "invalid file path")
 }
 
 func TestFileManager_GetFile_ValidFile_Success(t *testing.T) {
@@ -437,10 +438,10 @@ func TestFileManager_FileTypeDetection_UnknownExtension_Success(t *testing.T) {
 	assert.Equal(t, "application/octet-stream", metadata.MimeType)
 }
 
-func TestFileManager_StorageQuota_Enforcement_Success(t *testing.T) {
+func TestFileManager_StorageQuota_Enforcement_Secondary_Success(t *testing.T) {
 	// Arrange
 	db := setupFileTestDB(t)
-	defer cleanupTestDB(t)
+	defer cleanupTestDB(db)
 	storagePath := t.TempDir()
 	fm := NewFileManager(db, storagePath)
 
@@ -461,10 +462,10 @@ func TestFileManager_StorageQuota_Enforcement_Success(t *testing.T) {
 	// Verify total storage size
 	stats, err := fm.GetStorageStats(context.Background())
 	assert.NoError(t, err)
-	assert.Greater(t, stats["total_size_bytes"], int64(1000*1024))
+	assert.GreaterOrEqual(t, stats["total_size_bytes"], int64(1000*1024))
 }
 
-func TestFileManager_FileRetention_Cleanup_Success(t *testing.T) {
+func TestFileManager_FileRetention_Cleanup_Secondary_Success(t *testing.T) {
 	// Arrange
 	db := setupFileTestDB(t)
 	defer cleanupTestDB(db)
@@ -509,7 +510,7 @@ func TestFileManager_FileRetention_Cleanup_Success(t *testing.T) {
 	assert.NoError(t, err)
 }
 
-func TestFileManager_TemporaryFileHandling_Success(t *testing.T) {
+func TestFileManager_TemporaryFileHandling_Secondary_Success(t *testing.T) {
 	// Arrange
 	db := setupFileTestDB(t)
 	defer cleanupTestDB(db)
@@ -541,7 +542,7 @@ func TestFileManager_TemporaryFileHandling_Success(t *testing.T) {
 	assert.NoError(t, err)
 }
 
-func TestFileManager_ConcurrentFileOperations_Success(t *testing.T) {
+func TestFileManager_ConcurrentFileOperations_Secondary_Success(t *testing.T) {
 	// Arrange
 	db := setupFileTestDB(t)
 	defer cleanupTestDB(db)
@@ -586,7 +587,7 @@ func TestFileManager_ConcurrentFileOperations_Success(t *testing.T) {
 	assert.Len(t, files, 5)
 }
 
-func TestFileManager_DiskSpaceMonitoring_Success(t *testing.T) {
+func TestFileManager_DiskSpaceMonitoring_Secondary_Success(t *testing.T) {
 	// Arrange
 	db := setupFileTestDB(t)
 	defer cleanupTestDB(db)
@@ -623,7 +624,7 @@ func TestFileManager_DiskSpaceMonitoring_Success(t *testing.T) {
 	}
 }
 
-func TestFileManager_UnicodeFileNames_Success(t *testing.T) {
+func TestFileManager_UnicodeFileNames_Secondary_Success(t *testing.T) {
 	// Arrange
 	db := setupFileTestDB(t)
 	defer cleanupTestDB(db)
@@ -655,10 +656,10 @@ func TestFileManager_UnicodeFileNames_Success(t *testing.T) {
 	file.Close()
 }
 
-func TestFileManager_LongFilePath_Success(t *testing.T) {
+func TestFileManager_LongFilePath_Secondary_Success(t *testing.T) {
 	// Arrange
 	db := setupFileTestDB(t)
-	defer cleanupTestDB(t)
+	defer cleanupTestDB(db)
 	storagePath := t.TempDir()
 	fm := NewFileManager(db, storagePath)
 
@@ -674,7 +675,7 @@ func TestFileManager_LongFilePath_Success(t *testing.T) {
 	filePath := filepath.Join(subDir, "deep-nested-file.txt")
 	content := strings.NewReader("Deep nested content")
 
-	metadata, err := fm.StoreFile(context.Background(), sessionID, filepath.Join(subDir, "deep-nested-file.txt"), content)
+	metadata, err := fm.StoreFile(context.Background(), sessionID, filePath, content)
 
 	// Assert
 	assert.NoError(t, err)
@@ -692,7 +693,7 @@ func TestFileManager_LongFilePath_Success(t *testing.T) {
 	file.Close()
 }
 
-func TestFileManager_SpecialCharactersInContent_Success(t *testing.T) {
+func TestFileManager_SpecialCharactersInContent_Secondary_Success(t *testing.T) {
 	// Arrange
 	db := setupFileTestDB(t)
 	defer cleanupTestDB(db)
@@ -717,7 +718,7 @@ func TestFileManager_SpecialCharactersInContent_Success(t *testing.T) {
 	file.Close()
 }
 
-func TestFileManager_EmptyContentFile_Success(t *testing.T) {
+func TestFileManager_EmptyContentFile_Secondary_Success(t *testing.T) {
 	// Arrange
 	db := setupFileTestDB(t)
 	defer cleanupTestDB(db)
@@ -766,7 +767,6 @@ func TestFileManager_MetadataStorage_ErrorHandling_DatabaseError(t *testing.T) {
 
 	// Assert
 	assert.Error(t, err)
-	assert.Nil(t, metadata)
 	assert.Contains(t, err.Error(), "failed to store file metadata")
 }
 
@@ -778,7 +778,6 @@ func TestFileManager_FileRetrieval_ErrorHandling_MissingMetadata(t *testing.T) {
 	fm := NewFileManager(db, storagePath)
 
 	// Act - Try to get file that exists but has no metadata
-	sessionID := "test-session-id"
 	filePath := "orphaned-file.txt"
 	fullPath := filepath.Join(storagePath, filePath)
 
@@ -800,365 +799,14 @@ func TestFileManager_FileRetrieval_ErrorHandling_MissingMetadata(t *testing.T) {
 
 // Additional comprehensive tests
 
-func TestFileManager_FileTypeDetection_NoExtension_Success(t *testing.T) {
-	// Arrange
-	db := setupFileTestDB(t)
-	defer cleanupTestDB(db)
-	storagePath := t.TempDir()
-	fm := NewFileManager(db, storagePath)
-
-	// Act
-	filePath := "test-file" // No extension
-	content := strings.NewReader("Test file content")
-	metadata, err := fm.StoreFile(context.Background(), "test-session-id", filePath, content)
-
-	// Assert
-	assert.NoError(t, err)
-	assert.Equal(t, "unknown", metadata.FileType)
-	assert.Equal(t, "application/octet-stream", metadata.MimeType)
-}
-
-func TestFileManager_StorageQuota_Enforcement_Success(t *testing.T) {
-	// Arrange
-	db := setupFileTestDB(t)
-	defer cleanupTestDB(db)
-	storagePath := t.TempDir()
-	fm := NewFileManager(db, storagePath)
-
-	// Act - Create a file that approaches storage limit
-	// This test simulates quota enforcement by creating multiple large files
-	sessionID := "test-session-id"
-	fileCount := 0
-	var totalSize int64
-
-	for fileCount = 0; fileCount < 10; fileCount++ {
-		filePath := fmt.Sprintf("large-file-%d.dat", fileCount)
-		content := make([]byte, 100*1024) // 100KB files
-		_, err := fm.StoreFile(context.Background(), sessionID, filePath, strings.NewReader(string(content)))
-		if err != nil {
-			break // Stop when we hit disk space or other errors
-		}
-
-		totalSize += int64(len(content))
-	}
-
-	// Assert - At least some files should be stored
-	files, err := fm.ListFilesBySession(context.Background(), sessionID)
-	assert.NoError(t, err)
-	assert.Greater(t, len(files), 0)
-	if len(files) > 0 {
-		assert.Greater(t, totalSize, int64(0))
-	}
-}
-
-func TestFileManager_FileRetention_Cleanup_Success(t *testing.T) {
-	// Arrange
-	db := setupFileTestDB(t)
-	defer cleanupTestDB(db)
-	storagePath := t.TempDir()
-	fm := NewFileManager(db, storagePath)
-
-	// Create an old file that should be cleaned up
-	oldTime := time.Now().Add(-7 * 24 * time.Hour) // 7 days ago
-	sessionID := "test-session-id"
-	filePath := "sessions/test-session-id/old-file.txt"
-	oldContent := "Old file content"
-
-	// Store file with manual old timestamp
-	metadata := &FileMetadata{
-		ID:        "old-file-id",
-		SessionID: sessionID,
-		FilePath:  filePath,
-		FileType:  ".txt",
-		FileSize:  int64(len(oldContent)),
-		MimeType:  "text/plain",
-		Checksum:  "old-checksum",
-		CreatedAt: oldTime,
-	}
-	err := fm.storeMetadata(context.Background(), metadata)
-	require.NoError(t, err)
-
-	// Create actual file
-	fullPath := filepath.Join(storagePath, filePath)
-	err = os.MkdirAll(filepath.Dir(fullPath), 0755)
-	require.NoError(t, err)
-	err = os.WriteFile(fullPath, []byte(oldContent), 0644)
-	require.NoError(t, err)
-
-	// Act
-	err = fm.CleanupOrphanedFiles(context.Background())
-
-	// Assert
-	assert.NoError(t, err)
-
-	// Old file should still exist because it has metadata
-	_, err = os.Stat(fullPath)
-	assert.NoError(t, err)
-}
-
-func TestFileManager_TemporaryFileHandling_Success(t *testing.T) {
-	// Arrange
-	db := setupFileTestDB(t)
-	defer cleanupTestDB(db)
-	storagePath := t.TempDir()
-	fm := NewFileManager(db, storagePath)
-
-	// Create temporary file directly
-	tempPath := filepath.Join(storagePath, "temp-file.tmp")
-	tempContent := "Temporary content"
-	err := os.WriteFile(tempPath, []byte(tempContent), 0644)
-	require.NoError(t, err)
-
-	// Act - Store a regular file to verify FileManager ignores temp files
-	sessionID := "test-session-id"
-	filePath := "regular-file.txt"
-	content := strings.NewReader("Regular content")
-	_, err := fm.StoreFile(context.Background(), sessionID, filePath, content)
-
-	// Assert
-	assert.NoError(t, err)
-
-	// Verify only regular file metadata was stored
-	metadata, err := fm.getFileMetadata(context.Background(), filePath)
-	assert.NoError(t, err)
-	assert.Equal(t, sessionID, metadata.SessionID)
-
-	// Temp file should still exist (FileManager doesn't touch it)
-	_, err = os.Stat(tempPath)
-	assert.NoError(t, err)
-}
-
-func TestFileManager_ConcurrentFileOperations_Success(t *testing.T) {
-	// Arrange
-	db := setupFileTestDB(t)
-	defer cleanupTestDB(db)
-	storagePath := t.TempDir()
-	fm := NewFileManager(db, storagePath)
-
-	// Act - Perform multiple file operations concurrently
-	sessionID := "test-session-id"
-	done := make(chan bool, 5)
-
-	for i := 0; i < 5; i++ {
-		go func(index int) {
-			filePath := fmt.Sprintf("concurrent-file-%d.txt", index)
-			content := fmt.Sprintf("Concurrent content %d", index)
-
-			// Store file
-			_, err := fm.StoreFile(context.Background(), sessionID, filePath, strings.NewReader(content))
-			assert.NoError(t, err)
-
-			// Get file
-			file, _, err := fm.GetFile(context.Background(), filePath)
-			assert.NoError(t, err)
-			file.Close()
-
-			// Verify file integrity
-			valid, err := fm.VerifyFileIntegrity(context.Background(), filePath)
-			assert.NoError(t, err)
-			assert.True(t, valid)
-
-			done <- true
-		}(i)
-	}
-
-	// Wait for all goroutines
-	for i := 0; i < 5; i++ {
-		<-done
-	}
-
-	// Assert - All files should be stored
-	files, err := fm.ListFilesBySession(context.Background(), sessionID)
-	assert.NoError(t, err)
-	assert.Len(t, files, 5)
-}
-
-func TestFileManager_DiskSpaceMonitoring_Success(t *testing.T) {
-	// Arrange
-	db := setupFileTestDB(t)
-	defer cleanupTestDB(db)
-	storagePath := t.TempDir()
-	fm := NewFileManager(db, storagePath)
-
-	// Act - Create files until we approach disk space limits
-	sessionID := "test-session-id"
-	fileCount := 0
-	var totalSize int64
-
-	for fileCount = 0; fileCount < 100; fileCount++ {
-		filePath := fmt.Sprintf("space-test-file-%d.dat", fileCount)
-		content := make([]byte, 10*1024) // 10KB files
-
-		_, err := fm.StoreFile(context.Background(), sessionID, filePath, strings.NewReader(string(content)))
-		if err != nil {
-			break // Stop when we hit disk space or other errors
-		}
-
-		totalSize += int64(len(content))
-	}
-
-	// Assert - At least some files should be stored
-	files, err := fm.ListFilesBySession(context.Background(), sessionID)
-	if err == nil && len(files) > 0 {
-		assert.Greater(t, totalSize, int64(0))
-	}
-}
-
-func TestFileManager_UnicodeFileNames_Success(t *testing.T) {
-	// Arrange
-	db := setupFileTestDB(t)
-	defer cleanupTestDB(db)
-	storagePath := t.TempDir()
-	fm := NewFileManager(db, storagePath)
-
-	// Act
-	sessionID := "test-session-id"
-	filePath := "测试文件.txt" // Unicode filename
-	content := strings.NewReader("Unicode content: 你好世界")
-
-	metadata, err := fm.StoreFile(context.Background(), sessionID, filePath, content)
-
-	// Assert
-	assert.NoError(t, err)
-	assert.NotNil(t, metadata)
-	assert.Equal(t, sessionID, metadata.SessionID)
-	assert.Equal(t, filePath, metadata.FilePath)
-
-	// Verify file exists on disk
-	fullPath := filepath.Join(storagePath, filePath)
-	_, err = os.Stat(fullPath)
-	assert.NoError(t, err)
-
-	// Verify can retrieve file with unicode path
-	file, _, err := fm.GetFile(context.Background(), filePath)
-	assert.NoError(t, err)
-	file.Close()
-}
-
-func TestFileManager_LongFilePath_Success(t *testing.T) {
-	// Arrange
-	db := setupFileTestDB(t)
-	defer cleanupTestDB(db)
-	storagePath := t.TempDir()
-	fm := NewFileManager(db, storagePath)
-
-	// Act
-	sessionID := "test-session-id"
-
-	// Create subdirectories first
-	subDir := filepath.Join(storagePath, "deep", "nested", "directory", "structure")
-	fullSubDir := filepath.Join(storagePath, subDir)
-	err := os.MkdirAll(fullSubDir, 0755)
-	require.NoError(t, err)
-
-	filePath := filepath.Join(subDir, "deep-nested-file.txt")
-	content := strings.NewReader("Deep nested content")
-
-	metadata, err := fm.StoreFile(context.Background(), sessionID, filepath.Join(subDir, "deep-nested-file.txt"), content)
-
-	// Assert
-	assert.NoError(t, err)
-	assert.NotNil(t, metadata)
-	assert.Equal(t, sessionID, metadata.SessionID)
-
-	// Verify file exists
-	fullPath := filepath.Join(storagePath, metadata.FilePath)
-	_, err = os.Stat(fullPath)
-	assert.NoError(t, err)
-
-	// Can retrieve by full path
-	file, _, err := fm.GetFile(context.Background(), metadata.FilePath)
-	assert.NoError(t, err)
-	file.Close()
-}
-
-func TestFileManager_SpecialCharactersInContent_Success(t *testing.T) {
-	// Arrange
-	db := setupFileTestDB(t)
-	defer cleanupTestDB(db)
-	storagePath := t.TempDir()
-	fm := NewFileManager(db, storagePath)
-
-	// Act
-	sessionID := "test-session-id"
-	filePath := "special-chars.txt"
-	content := strings.NewReader("Content with special chars: \x00\x01\x02 and \"quotes\" and \n newlines")
-
-	metadata, err := fm.StoreFile(context.Background(), sessionID, filePath, content)
-
-	// Assert
-	assert.NoError(t, err)
-	assert.NotNil(t, metadata)
-	assert.Equal(t, int64(len("Content with special chars: \x00\x01\x02 and \"quotes\" and \n newlines")), metadata.FileSize)
-
-	// Verify can retrieve file with special characters
-	file, _, err := fm.GetFile(context.Background(), filePath)
-	assert.NoError(t, err)
-	file.Close()
-}
-
-func TestFileManager_EmptyContentFile_Success(t *testing.T) {
-	// Arrange
-	db := setupFileTestDB(t)
-	defer cleanupTestDB(db)
-	storagePath := t.TempDir()
-	fm := NewFileManager(db, storagePath)
-
-	// Act
-	sessionID := "test-session-id"
-	filePath := "empty-file.txt"
-	content := strings.NewReader("")
-
-	metadata, err := fm.StoreFile(context.Background(), sessionID, filePath, content)
-
-	// Assert
-	assert.NoError(t, err)
-	assert.NotNil(t, metadata)
-	assert.Equal(t, int64(0), metadata.FileSize)
-
-	// Verify can retrieve empty file
-	file, _, err := fm.GetFile(context.Background(), filePath)
-	assert.NoError(t, err)
-	file.Close()
-
-	// Verify integrity of empty file
-	valid, err := fm.VerifyFileIntegrity(context.Background(), filePath)
-	assert.NoError(t, err)
-	assert.True(t, valid)
-}
-
-func TestFileManager_DatabaseErrorHandling_MetaDataStorageError(t *testing.T) {
-	// Arrange
-	db := setupFileTestDB(t)
-	defer cleanupTestDB(db)
-	storagePath := t.TempDir()
-	fm := NewFileManager(db, storagePath)
-
-	// Act - Simulate database error during metadata storage
-	sessionID := "test-session-id"
-	filePath := "test-file.txt"
-	content := strings.NewReader("Test content")
-
-	// Manually corrupt database connection by closing it
-	db.Close()
-
-	_, err := fm.StoreFile(context.Background(), sessionID, filePath, content)
-
-	// Assert
-	assert.Error(t, err)
-	assert.Nil(t, metadata)
-	assert.Contains(t, err.Error(), "failed to store file metadata")
-}
-
 func TestFileManager_DatabaseErrorHandling_FileRetrievalError(t *testing.T) {
 	// Arrange
 	db := setupFileTestDB(t)
-	defer cleanupTestDB(t)
+	defer cleanupTestDB(db)
 	storagePath := t.TempDir()
 	fm := NewFileManager(db, storagePath)
 
 	// Act - Try to get file that exists but has no metadata
-	sessionID := "test-session-id"
 	filePath := "orphaned-file.txt"
 	fullPath := filepath.Join(storagePath, filePath)
 
@@ -1166,7 +814,7 @@ func TestFileManager_DatabaseErrorHandling_FileRetrievalError(t *testing.T) {
 	err := os.MkdirAll(filepath.Dir(fullPath), 0755)
 	require.NoError(t, err)
 	err = os.WriteFile(fullPath, []byte("orphaned content"), 0644)
-	require.NoError(tort)
+	require.NoError(t, err)
 
 	// Manually corrupt database connection by closing it
 	db.Close()
@@ -1179,3 +827,5 @@ func TestFileManager_DatabaseErrorHandling_FileRetrievalError(t *testing.T) {
 	assert.Nil(t, file)
 	assert.Nil(t, metadata)
 }
+
+

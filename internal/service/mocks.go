@@ -21,6 +21,9 @@ func (m *MockSessionRepository) Create(ctx context.Context, session *domain.Sess
 
 func (m *MockSessionRepository) GetByID(ctx context.Context, id string) (*domain.Session, error) {
 	args := m.Called(ctx, id)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
 	return args.Get(0).(*domain.Session), args.Error(1)
 }
 
@@ -61,6 +64,9 @@ func (m *MockEVPRepository) Create(ctx context.Context, evp *domain.EVPRecording
 
 func (m *MockEVPRepository) GetByID(ctx context.Context, id string) (*domain.EVPRecording, error) {
 	args := m.Called(ctx, id)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
 	return args.Get(0).(*domain.EVPRecording), args.Error(1)
 }
 
@@ -101,6 +107,9 @@ func (m *MockVOXRepository) Create(ctx context.Context, vox *domain.VOXEvent) er
 
 func (m *MockVOXRepository) GetByID(ctx context.Context, id string) (*domain.VOXEvent, error) {
 	args := m.Called(ctx, id)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
 	return args.Get(0).(*domain.VOXEvent), args.Error(1)
 }
 
@@ -141,6 +150,9 @@ func (m *MockRadarRepository) Create(ctx context.Context, radar *domain.RadarEve
 
 func (m *MockRadarRepository) GetByID(ctx context.Context, id string) (*domain.RadarEvent, error) {
 	args := m.Called(ctx, id)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
 	return args.Get(0).(*domain.RadarEvent), args.Error(1)
 }
 
@@ -181,6 +193,9 @@ func (m *MockSLSRepository) Create(ctx context.Context, sls *domain.SLSDetection
 
 func (m *MockSLSRepository) GetByID(ctx context.Context, id string) (*domain.SLSDetection, error) {
 	args := m.Called(ctx, id)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
 	return args.Get(0).(*domain.SLSDetection), args.Error(1)
 }
 
@@ -221,6 +236,9 @@ func (m *MockInteractionRepository) Create(ctx context.Context, interaction *dom
 
 func (m *MockInteractionRepository) GetByID(ctx context.Context, id string) (*domain.UserInteraction, error) {
 	args := m.Called(ctx, id)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
 	return args.Get(0).(*domain.UserInteraction), args.Error(1)
 }
 

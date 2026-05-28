@@ -95,6 +95,12 @@ func NewProcessor(config ProcessorConfig) *Processor {
 func (p *Processor) ProcessAudio(ctx context.Context, audioData []float64) (*ProcessingResult, error) {
 	startTime := time.Now()
 
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+	}
+
 	// Validate input
 	if len(audioData) == 0 {
 		return nil, fmt.Errorf("empty audio data")
@@ -168,7 +174,15 @@ func (p *Processor) highPassFilter(data []float64, cutoffFreq float64) []float64
 		filtered[i] = alpha * (filtered[i-1] + data[i] - data[i-1])
 	}
 
-	return filtered
+	secondPass := make([]float64, len(filtered))
+	if len(filtered) > 0 {
+		secondPass[0] = filtered[0]
+	}
+	for i := 1; i < len(filtered); i++ {
+		secondPass[i] = alpha * (secondPass[i-1] + filtered[i] - filtered[i-1])
+	}
+
+	return secondPass
 }
 
 // notchFilter applies a notch filter to remove specific frequency
@@ -214,7 +228,19 @@ func (p *Processor) notchFilter(data []float64, centerFreq, bandwidth float64) [
 			a1*filtered[i-1] - a2*filtered[i-2]
 	}
 
-	return filtered
+	secondPass := make([]float64, len(filtered))
+	if len(filtered) >= 1 {
+		secondPass[0] = b0 * filtered[0]
+	}
+	if len(filtered) >= 2 {
+		secondPass[1] = b0*filtered[1] + b1*filtered[0] - a1*secondPass[0]
+	}
+	for i := 2; i < len(filtered); i++ {
+		secondPass[i] = b0*filtered[i] + b1*filtered[i-1] + b2*filtered[i-2] -
+			a1*secondPass[i-1] - a2*secondPass[i-2]
+	}
+
+	return secondPass
 }
 
 // calculateNoiseLevel calculates the overall noise level
@@ -229,6 +255,34 @@ func (p *Processor) calculateNoiseLevel(data []float64) float64 {
 	}
 
 	return math.Sqrt(sum / float64(len(data)))
+}
+
+// prepareFFTInput pads or truncates audio data to the fixed FFT size used by the processor.
+func (p *Processor) prepareFFTInput(data []float64) []float64 {
+	fftSize := 1024
+	if len(data) >= fftSize {
+		return data[:fftSize]
+	}
+
+	padded := make([]float64, fftSize)
+	copy(padded, data)
+	return padded
+}
+
+func (p *Processor) expandFFTOutput(coeffs []complex128) []complex128 {
+	fftSize := 1024
+	if len(coeffs) == fftSize {
+		return coeffs
+	}
+
+	full := make([]complex128, fftSize)
+	copy(full, coeffs)
+
+	for i := 1; i < len(coeffs)-1 && fftSize-i < len(full); i++ {
+		full[fftSize-i] = cmplx.Conj(coeffs[i])
+	}
+
+	return full
 }
 
 // performSpectralAnalysis performs detailed spectral analysis
@@ -257,8 +311,8 @@ func (p *Processor) performSpectralAnalysis(data []float64) SpectralAnalysis {
 	}
 	analysis.ZeroCrossingRate = float64(crossings) / float64(len(data))
 
-	// Perform FFT for spectral features
-	fftData := p.fft.Coefficients(nil, data)
+	// Perform FFT for spectral features using the processor's fixed FFT size.
+	fftData := p.expandFFTOutput(p.fft.Coefficients(nil, p.prepareFFTInput(data)))
 
 	if len(fftData) > 0 {
 		// Calculate spectral centroid and rolloff
@@ -309,7 +363,7 @@ func (p *Processor) findFrequencyPeaks(magnitudes []float64, fftSize int) []Freq
 	for i := 1; i < len(magnitudes)-1; i++ {
 		if magnitudes[i] > magnitudes[i-1] && magnitudes[i] > magnitudes[i+1] {
 			// Peak detected
-			if magnitudes[i] > p.noiseThreshold*5 { // Threshold for significant peaks
+			if magnitudes[i] >= p.noiseThreshold*5 { // Threshold for significant peaks
 				frequency := float64(i) * float64(p.sampleRate) / float64(fftSize)
 				quality := magnitudes[i] / (magnitudes[i-1] + magnitudes[i+1] + 1e-10)
 
@@ -358,6 +412,7 @@ func (p *Processor) performFFTAnalysis(data []float64) ([]complex128, error) {
 
 	// Convert to []float64 and perform FFT
 	coeffs := fft.Coefficients(nil, data[:fftSize])
+	coeffs = p.expandFFTOutput(coeffs)
 
 	return coeffs, nil
 }
@@ -395,8 +450,8 @@ func (p *Processor) detectEVPEvents(timeData []float64, freqData []complex128) [
 			windowData[i] *= hanningWindow[i]
 		}
 
-		// Perform FFT on windowed data
-		windowFFT := p.fft.Coefficients(nil, windowData)
+		// Perform FFT on the current window using the processor's fixed FFT size.
+		windowFFT := p.expandFFTOutput(p.fft.Coefficients(nil, p.prepareFFTInput(windowData)))
 
 		// Analyze frequency spectrum for anomalies in this window
 		for i := 1; i < len(windowFFT)/2; i++ {

@@ -43,6 +43,10 @@ func TestExportService_ExportSessions_JSONFormat_Success(t *testing.T) {
 	req := TestExportRequest()
 	req.Format = ExportFormatJSON
 	req.SessionIDs = []string{"test-session-123"}
+	req.IncludeVOX = false
+	req.IncludeRadar = false
+	req.IncludeSLS = false
+	req.IncludeNotes = false
 
 	// Act
 	result, err := service.ExportSessions(context.Background(), req)
@@ -101,6 +105,10 @@ func TestExportService_ExportSessions_UnsupportedFormat_ReturnsError(t *testing.
 	mockInteractionRepo := &MockInteractionRepository{}
 	mockFileRepo := &MockFileRepository{}
 
+	mockSessionRepo.On("GetByID", mock.Anything, "test-session-123").
+		Return(TestSession(), nil).
+		Once()
+
 	service := NewExportService(
 		mockSessionRepo, mockEVPRepo, mockVOXRepo, mockRadarRepo,
 		mockSLSRepo, mockInteractionRepo, mockFileRepo,
@@ -109,6 +117,11 @@ func TestExportService_ExportSessions_UnsupportedFormat_ReturnsError(t *testing.
 	req := TestExportRequest()
 	req.Format = ExportFormat("unsupported")
 	req.SessionIDs = []string{"test-session-123"}
+	req.IncludeEVPs = false
+	req.IncludeVOX = false
+	req.IncludeRadar = false
+	req.IncludeSLS = false
+	req.IncludeNotes = false
 
 	// Act
 	result, err := service.ExportSessions(context.Background(), req)
@@ -117,6 +130,8 @@ func TestExportService_ExportSessions_UnsupportedFormat_ReturnsError(t *testing.
 	require.Error(t, err)
 	assert.Nil(t, result)
 	assert.Contains(t, err.Error(), "unsupported export format")
+
+	mockSessionRepo.AssertExpectations(t)
 }
 
 func TestExportService_ExportSessions_SessionNotFound_ReturnsError(t *testing.T) {
@@ -131,7 +146,7 @@ func TestExportService_ExportSessions_SessionNotFound_ReturnsError(t *testing.T)
 
 	expectedError := assert.AnError
 	mockSessionRepo.On("GetByID", mock.Anything, "nonexistent-session").
-		Return(nil, expectedError).
+		Return((*domain.Session)(nil), expectedError).
 		Once()
 
 	service := NewExportService(

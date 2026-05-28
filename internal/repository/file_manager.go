@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	_ "github.com/mattn/go-sqlite3"
+	_ "modernc.org/sqlite"
 )
 
 // FileMetadata represents file metadata stored in the database
@@ -34,6 +34,28 @@ type FileManager struct {
 	storagePath string
 }
 
+func (fm *FileManager) resolveFilePath(filePath string) (string, error) {
+	cleaned := filepath.Clean(filePath)
+	if cleaned == "." || cleaned == string(filepath.Separator) {
+		return "", fmt.Errorf("invalid file path: %s", filePath)
+	}
+
+	fullPath := filepath.Join(fm.storagePath, cleaned)
+	relPath, err := filepath.Rel(fm.storagePath, fullPath)
+	if err != nil {
+		return "", fmt.Errorf("invalid file path: %s", filePath)
+	}
+	if relPath == ".." || strings.HasPrefix(relPath, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("invalid file path: %s", filePath)
+	}
+
+	return fullPath, nil
+}
+
+func normalizeStoredFilePath(filePath string) string {
+	return filepath.ToSlash(filepath.Clean(filePath))
+}
+
 // NewFileManager creates a new file manager
 func NewFileManager(db *sql.DB, storagePath string) *FileManager {
 	return &FileManager{
@@ -50,7 +72,10 @@ func (fm *FileManager) StoreFile(ctx context.Context, sessionID, filePath string
 	}
 
 	// Determine full file path
-	fullPath := filepath.Join(fm.storagePath, filePath)
+	fullPath, err := fm.resolveFilePath(filePath)
+	if err != nil {
+		return nil, err
+	}
 
 	// Ensure directory for file exists
 	dir := filepath.Dir(fullPath)
@@ -91,7 +116,7 @@ func (fm *FileManager) StoreFile(ctx context.Context, sessionID, filePath string
 	metadata := &FileMetadata{
 		ID:        fileID,
 		SessionID: sessionID,
-		FilePath:  filePath,
+		FilePath:  normalizeStoredFilePath(filePath),
 		FileType:  fileType,
 		FileSize:  size,
 		MimeType:  mimeType,
@@ -111,6 +136,8 @@ func (fm *FileManager) StoreFile(ctx context.Context, sessionID, filePath string
 
 // GetFile retrieves a file and its metadata
 func (fm *FileManager) GetFile(ctx context.Context, filePath string) (*os.File, *FileMetadata, error) {
+	filePath = normalizeStoredFilePath(filePath)
+
 	// Get metadata from database
 	metadata, err := fm.getFileMetadata(ctx, filePath)
 	if err != nil {
@@ -118,7 +145,10 @@ func (fm *FileManager) GetFile(ctx context.Context, filePath string) (*os.File, 
 	}
 
 	// Open file
-	fullPath := filepath.Join(fm.storagePath, filePath)
+	fullPath, err := fm.resolveFilePath(filePath)
+	if err != nil {
+		return nil, nil, err
+	}
 	file, err := os.Open(fullPath)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to open file: %w", err)
@@ -129,6 +159,8 @@ func (fm *FileManager) GetFile(ctx context.Context, filePath string) (*os.File, 
 
 // DeleteFile removes a file and its metadata
 func (fm *FileManager) DeleteFile(ctx context.Context, filePath string) error {
+	filePath = normalizeStoredFilePath(filePath)
+
 	// Get metadata first for logging
 	metadata, err := fm.getFileMetadata(ctx, filePath)
 	if err != nil && err != sql.ErrNoRows {
@@ -141,7 +173,10 @@ func (fm *FileManager) DeleteFile(ctx context.Context, filePath string) error {
 	}
 
 	// Delete physical file
-	fullPath := filepath.Join(fm.storagePath, filePath)
+	fullPath, err := fm.resolveFilePath(filePath)
+	if err != nil {
+		return fmt.Errorf("invalid file path: %w", err)
+	}
 	if err := os.Remove(fullPath); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("failed to delete file: %w", err)
 	}
@@ -204,6 +239,8 @@ func (fm *FileManager) ListFilesBySession(ctx context.Context, sessionID string)
 
 // VerifyFileIntegrity checks if a file's checksum matches the stored value
 func (fm *FileManager) VerifyFileIntegrity(ctx context.Context, filePath string) (bool, error) {
+	filePath = normalizeStoredFilePath(filePath)
+
 	// Get stored metadata
 	metadata, err := fm.getFileMetadata(ctx, filePath)
 	if err != nil {
@@ -211,7 +248,10 @@ func (fm *FileManager) VerifyFileIntegrity(ctx context.Context, filePath string)
 	}
 
 	// Open file
-	fullPath := filepath.Join(fm.storagePath, filePath)
+	fullPath, err := fm.resolveFilePath(filePath)
+	if err != nil {
+		return false, fmt.Errorf("invalid file path: %w", err)
+	}
 	file, err := os.Open(fullPath)
 	if err != nil {
 		return false, fmt.Errorf("failed to open file: %w", err)
@@ -254,6 +294,7 @@ func (fm *FileManager) CleanupOrphanedFiles(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		relPath = normalizeStoredFilePath(relPath)
 
 		// Check if metadata exists
 		_, err = fm.getFileMetadata(ctx, relPath)
@@ -318,6 +359,8 @@ func (fm *FileManager) storeMetadata(ctx context.Context, metadata *FileMetadata
 }
 
 func (fm *FileManager) getFileMetadata(ctx context.Context, filePath string) (*FileMetadata, error) {
+	filePath = normalizeStoredFilePath(filePath)
+
 	query := `
 		SELECT id, session_id, file_path, file_type, file_size, 
 		       mime_type, checksum, created_at 

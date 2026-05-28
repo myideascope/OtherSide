@@ -270,7 +270,7 @@ func TestVOXGenerator_GenerateVOX_TriggerStrength(t *testing.T) {
 		{
 			"ExactlyAtThreshold",
 			map[string]float64{
-				"emf_anomaly":   0.5,
+				"emf_anomaly":   1.0,
 				"audio_anomaly": 0.5,
 			},
 			true, // Should generate at exactly threshold

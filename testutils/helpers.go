@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
-	_ "github.com/mattn/go-sqlite3"
+	_ "modernc.org/sqlite"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -38,7 +38,7 @@ func NewTestDB(t *testing.T, useMock bool) *TestDB {
 	tmpDir := t.TempDir()
 	dbPath := filepath.Join(tmpDir, "test.db")
 
-	db, err := sql.Open("sqlite3", dbPath)
+	db, err := sql.Open("sqlite", dbPath)
 	if err != nil {
 		t.Fatalf("failed to open test database: %v", err)
 	}
@@ -166,3 +166,4 @@ func GetFixturePath(filename string) string {
 func AssertMockExpectations(t *testing.T, mock sqlmock.Sqlmock) {
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
+

@@ -1,0 +1,6 @@
+{
+  "scripts": {
+    "install": "cd .. && npm ci && cd tempo && npm install",
+    "start": "npm run dev"
+  }
+}

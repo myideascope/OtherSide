@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	_ "github.com/mattn/go-sqlite3"
+	_ "modernc.org/sqlite"
 	"github.com/myideascope/otherside/internal/domain"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -1427,3 +1427,4 @@ func TestSQLiteSessionRepository_UnicodeHandling_Success(t *testing.T) {
 	assert.Equal(t, session.Notes, retrieved.Notes)
 	assert.Equal(t, session.Location.Address, retrieved.Location.Address)
 }
+

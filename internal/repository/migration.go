@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	_ "github.com/mattn/go-sqlite3"
+	_ "modernc.org/sqlite"
 )
 
 // Migration represents a database migration
@@ -58,6 +58,10 @@ func (m *Migrator) Initialize(ctx context.Context) error {
 func (m *Migrator) LoadMigrations() error {
 	files, err := os.ReadDir(m.migrationsPath)
 	if err != nil {
+		if os.IsNotExist(err) {
+			m.migrations = nil
+			return nil
+		}
 		return fmt.Errorf("failed to read migrations directory: %w", err)
 	}
 

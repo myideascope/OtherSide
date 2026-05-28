@@ -7,15 +7,18 @@ import (
 	"path/filepath"
 	"testing"
 
-	_ "github.com/mattn/go-sqlite3"
+	_ "modernc.org/sqlite"
 	"github.com/myideascope/otherside/internal/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func setupTestDB(t *testing.T) *sql.DB {
-	db, err := sql.Open("sqlite3", ":memory:")
+	dbPath := filepath.Join(t.TempDir(), "test.db")
+	db, err := sql.Open("sqlite", dbPath)
 	require.NoError(t, err)
+	db.SetMaxOpenConns(1)
+	db.SetMaxIdleConns(1)
 
 	// Test connection
 	require.NoError(t, db.Ping())
@@ -73,7 +76,7 @@ func TestNewDB_InvalidDriver_Error(t *testing.T) {
 func TestNewDB_InvalidPath_Error(t *testing.T) {
 	// Arrange
 	cfg := &config.DatabaseConfig{
-		Driver:   "sqlite3",
+		Driver:   "sqlite",
 		Database: "/invalid/path/that/does/not/exist/test.db",
 	}
 
@@ -174,6 +177,8 @@ func TestDB_MigrationStatus_Success(t *testing.T) {
 		Migrator: NewMigrator(db, migrationsDir),
 	}
 
+	require.NoError(t, database.Migrator.Initialize(context.Background()))
+
 	// Act
 	err = database.MigrationStatus(context.Background())
 
@@ -191,7 +196,7 @@ func TestDB_RelativePathHandling(t *testing.T) {
 	os.Chdir(tempDir)
 
 	cfg := &config.DatabaseConfig{
-		Driver:   "sqlite3",
+		Driver:   "sqlite",
 		Database: "test.db",
 	}
 
@@ -217,13 +222,13 @@ func TestDB_ConnectionStringValidation(t *testing.T) {
 	}{
 		{
 			name:        "Valid SQLite memory database",
-			driver:      "sqlite3",
+			driver:      "sqlite",
 			database:    ":memory:",
 			expectError: false,
 		},
 		{
 			name:        "Valid SQLite file database",
-			driver:      "sqlite3",
+			driver:      "sqlite",
 			database:    "test.db",
 			expectError: false,
 		},
@@ -235,7 +240,7 @@ func TestDB_ConnectionStringValidation(t *testing.T) {
 		},
 		{
 			name:        "Empty database path",
-			driver:      "sqlite3",
+			driver:      "sqlite",
 			database:    "",
 			expectError: false, // SQLite allows empty database (temp file)
 		},
@@ -323,3 +328,4 @@ func TestDB_ContextCancellation(t *testing.T) {
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "context canceled")
 }
+

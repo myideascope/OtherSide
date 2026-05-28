@@ -6,8 +6,9 @@ import (
 	"fmt"
 	"log"
 	"path/filepath"
+	"strings"
 
-	_ "github.com/mattn/go-sqlite3"
+	_ "modernc.org/sqlite"
 	"github.com/myideascope/otherside/internal/config"
 )
 
@@ -21,7 +22,10 @@ type DB struct {
 func NewDB(cfg *config.DatabaseConfig) (*DB, error) {
 	// For SQLite, construct the database path
 	dbPath := cfg.Database
-	if cfg.Driver == "sqlite3" && !filepath.IsAbs(dbPath) {
+	if dbPath == "" {
+		dbPath = ":memory:"
+	}
+	if cfg.Driver == "sqlite" && dbPath != ":memory:" && !strings.Contains(dbPath, "mode=memory") && !filepath.IsAbs(dbPath) {
 		// If relative path, make it relative to current working directory
 		dbPath = filepath.Join(".", dbPath)
 	}
@@ -98,3 +102,4 @@ func (db *DB) CheckHealth(ctx context.Context) error {
 func (db *DB) MigrationStatus(ctx context.Context) error {
 	return db.Migrator.Status(ctx)
 }
+

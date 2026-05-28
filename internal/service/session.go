@@ -41,9 +41,22 @@ func NewSessionService(
 	slsRepo domain.SLSRepository,
 	interactionRepo domain.InteractionRepository,
 	fileRepo domain.FileRepository,
-	audioProcessor *audio.Processor,
-	voxGenerator *audio.VOXGenerator,
+	extras ...interface{},
 ) *SessionService {
+	var audioProcessor *audio.Processor
+	var voxGenerator *audio.VOXGenerator
+
+	if len(extras) > 0 {
+		if p, ok := extras[0].(*audio.Processor); ok {
+			audioProcessor = p
+		}
+	}
+	if len(extras) > 1 {
+		if g, ok := extras[1].(*audio.VOXGenerator); ok {
+			voxGenerator = g
+		}
+	}
+
 	return &SessionService{
 		sessionRepo:     sessionRepo,
 		evpRepo:         evpRepo,
